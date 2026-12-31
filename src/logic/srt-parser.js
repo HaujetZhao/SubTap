@@ -16,14 +16,19 @@ export function parseSRT(text) {
       const events = subsrt.parse(text);
       captions = dropTopOnly(events);  // 画面字/注释等顶部定位的不是台词,过滤
     } else {
-    // subsrt 的块分割正则对 LF 换行有 bug(VTT 等会被整段误判),统一成 CRLF 规避
-    let norm = text.replace(/\r?\n/g, '\r\n');
-    // subsrt 会丢弃空文本条目(纯时间轴字幕):时间轴行后直接空行时补一个零宽空格占位
-    // (不能用普通空白——subsrt 的块分割正则 \r?\n\s+\r?\n 会把它连同空行吃掉)
-    norm = norm.replace(/(--> [^\r\n]*\r\n)(?:\r\n)/g, '$1​\r\n\r\n');
-    const fmt = subsrt.detect(norm);
-    if (fmt === 'lrc') return [];   // LRC 无逐句结束时间,不适合点读,不支持
-    captions = subsrt.parse(norm);
+      // subsrt 的块分割正则对 LF 换行有 bug(VTT 等会被整段误判),统一成 CRLF 规避
+      let norm = text.replace(/\r?\n/g, '\r\n');
+      // subsrt 会丢弃空文本条目(纯时间轴字幕):时间轴行后直接空行时补一个零宽空格占位
+      // (不能用普通空白——subsrt 的块分割正则 \r?\n\s+\r?\n 会把它连同空行吃掉)
+      norm = norm.replace(/(--> [^\r\n]*\r\n)(?:\r\n)/g, '$1​\r\n\r\n');
+      const fmt = subsrt.detect(norm);
+      if (fmt === 'lrc') return [];   // LRC 无逐句结束时间,不适合点读,不支持
+      if (fmt === 'vtt') {
+        // subsrt 遇到结束时间后的定位设置会跳过整条字幕；点读只需要时间和文本。
+        const timingWithSettings = /^((?:\d{2,}:)?\d{2}:\d{2}\.\d{3}[ \t]+-->[ \t]+(?:\d{2,}:)?\d{2}:\d{2}\.\d{3})[ \t]+[^\r\n]*/gm;
+        norm = norm.replace(timingWithSettings, '$1');
+      }
+      captions = subsrt.parse(norm);
     }
   } catch (e) {
     return [];
