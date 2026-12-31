@@ -39,6 +39,21 @@ check('第1句文本正确', s[0].text === 'When you encode text into binary');
 check('第2句多行文本合并', s[1].text === "it's often nice\nto use as little data as possible");
 check('容错：坏块跳过', parseSRT('1\n00:00:00,080 --> 00:00:01,480\nhello\n\n坏块\n\n2\n00:00:02,000 --> 00:00:03,000\nworld\n').length === 2);
 
+// --- 普通 WebVTT 的定位设置不影响点读 ---
+const positionedVtt = 'WEBVTT\n\n'
+  + 'cue-1\n00:00:01.000 --> 00:00:02.500 align:start position:20%\nFirst line\nSecond line\n\n'
+  + '00:03.000 --> 00:04.000\tline:90%\nAnother line\n\n'
+  + '00:04.500 --> 00:05.000\nPlain cue\n';
+const positionedCues = [
+  { id: 1, start: 1, end: 2.5, text: 'First line\nSecond line' },
+  { id: 2, start: 3, end: 4, text: 'Another line' },
+  { id: 3, start: 4.5, end: 5, text: 'Plain cue' },
+];
+for (const [eol, text] of [['LF', positionedVtt], ['CRLF', positionedVtt.replaceAll('\n', '\r\n')]]) {
+  check(`vtt (${eol}): 有定位设置的字幕保留原文和时间`,
+    JSON.stringify(parseSRT(text)) === JSON.stringify(positionedCues));
+}
+
 // --- ASS 双语(同时间戳双 Dialogue 靠 Style 区分,CRLF 归一会让 subsrt 误判成 sbv) ---
 const assBi = '[Script Info]\nScriptType: v4.00+\n\n[V4+ Styles]\n'
   + 'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n'
